@@ -1,10 +1,15 @@
 import pygame, sys, math, random, time
 
 pygame.init()
-W, H = 1000, 600
+W, H = 1280, 720
 screen = pygame.display.set_mode((W, H))
 pygame.display.set_caption("ODS 9 - Indústria Sustentável")
 clock = pygame.time.Clock()
+
+# Spritesheet loading helper
+import os
+SPRITE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "spritesheet.png")
+
 font = pygame.font.SysFont("consolas", 16, bold=True)
 font_big = pygame.font.SysFont("consolas", 48, bold=True)
 font_med = pygame.font.SysFont("consolas", 24, bold=True)
@@ -28,40 +33,40 @@ LEVEL_W = 5000
 CAM_X = 0
 
 platforms = [
-    (0, 550, 300, 50, 'solid'), (350, 500, 120, 20, 'break'), (520, 450, 150, 20, 'solid'),
-    (720, 400, 100, 20, 'break'), (870, 350, 180, 20, 'solid'), (1100, 400, 80, 20, 'move_h'),
-    (1250, 350, 150, 20, 'solid'), (1450, 300, 100, 20, 'break'), (1600, 350, 200, 20, 'solid'),
-    (1850, 400, 80, 20, 'move_v'), (2000, 300, 150, 20, 'solid'), (2200, 350, 100, 20, 'break'),
-    (2350, 300, 180, 20, 'solid'), (2580, 250, 100, 20, 'move_h'), (2750, 300, 150, 20, 'solid'),
-    (2950, 350, 120, 20, 'break'), (3100, 300, 200, 20, 'solid'), (3350, 250, 80, 20, 'move_v'),
-    (3500, 300, 150, 20, 'solid'), (3700, 350, 100, 20, 'break'), (3850, 300, 180, 20, 'solid'),
-    (4050, 250, 120, 20, 'move_h'), (4250, 300, 200, 20, 'solid'), (4500, 350, 100, 20, 'break'),
-    (4650, 300, 300, 50, 'solid'),
+    (0, 670, 300, 50, 'solid'), (350, 620, 120, 20, 'break'), (520, 570, 150, 20, 'solid'),
+    (720, 520, 100, 20, 'break'), (870, 470, 180, 20, 'solid'), (1100, 520, 80, 20, 'move_h'),
+    (1250, 470, 150, 20, 'solid'), (1450, 420, 100, 20, 'break'), (1600, 470, 200, 20, 'solid'),
+    (1850, 520, 80, 20, 'move_v'), (2000, 420, 150, 20, 'solid'), (2200, 470, 100, 20, 'break'),
+    (2350, 420, 180, 20, 'solid'), (2580, 370, 100, 20, 'move_h'), (2750, 420, 150, 20, 'solid'),
+    (2950, 470, 120, 20, 'break'), (3100, 420, 200, 20, 'solid'), (3350, 370, 80, 20, 'move_v'),
+    (3500, 420, 150, 20, 'solid'), (3700, 470, 100, 20, 'break'), (3850, 420, 180, 20, 'solid'),
+    (4050, 370, 120, 20, 'move_h'), (4250, 420, 200, 20, 'solid'), (4500, 470, 100, 20, 'break'),
+    (4650, 420, 300, 50, 'solid'),
 ]
 
 smoke_zones = [
-    (400, 250, 200, 300), (1200, 200, 250, 350), (2100, 150, 300, 400),
-    (3000, 200, 250, 350), (3900, 150, 200, 400),
+    (400, 370, 200, 300), (1200, 320, 250, 350), (2100, 270, 300, 400),
+    (3000, 320, 250, 350), (3900, 270, 200, 400),
 ]
 chimneys_per_zone = [
-    [(70, 240)],
-    [(120, 290)],
-    [(140, 330)],
-    [(110, 290)],
-    [(90, 330)],
+    [(70, 200)],
+    [(120, 230)],
+    [(140, 260)],
+    [(110, 230)],
+    [(90, 260)],
 ]
 
 machines = [
-    (850, 150, 60, 200), (1600, 100, 60, 250), (2400, 100, 50, 200),
-    (3150, 80, 60, 220), (4300, 100, 50, 200),
+    (850, 270, 60, 200), (1600, 220, 60, 250), (2400, 220, 50, 200),
+    (3150, 200, 60, 220), (4300, 220, 50, 200),
 ]
 
 GOAL_X = 4750
 
 # Filter collectibles: (x, y) positions in world (1 per chimney zone)
 filter_items = [
-    (300, 510), (1250, 310), (2000, 260),
-    (3100, 260), (3850, 260),
+    (300, 630), (1250, 430), (2000, 380),
+    (3100, 380), (3850, 380),
 ]
 # Track which chimneys have filters: chimney_filtered[zone_idx][chimney_idx]
 chimney_filtered = [[False]*len(c) for c in chimneys_per_zone]
@@ -89,7 +94,7 @@ class SmokeParticle:
 class Player:
     def __init__(self, x, y):
         self.x, self.y = x, y
-        self.w, self.h = 28, 40
+        self.w, self.h = 40, 80
         self.vx, self.vy = 0, 0
         self.on_ground = False
         self.health = 100
@@ -98,6 +103,39 @@ class Player:
         self.alive = True
         self.blink = 0
         self.filters = 0
+        # Spritesheet support
+        self.spritesheet = None
+        self.sprite_frames = []
+        self.frame_index = 0
+        self.anim_timer = 0
+        self.anim_speed = 0.1  # seconds per frame
+        self._load_spritesheet()
+    def _load_spritesheet(self):
+        """Load spritesheet.png if it exists.
+        Expected format: horizontal strip where each frame is (frame_w x frame_h).
+        The frame height equals the image height; frame width = image height
+        (assuming square frames) or you can adjust frame_w below.
+        """
+        if os.path.exists(SPRITE_PATH):
+            try:
+                self.spritesheet = pygame.image.load(SPRITE_PATH).convert_alpha()
+                sh_w = self.spritesheet.get_width()
+                sh_h = self.spritesheet.get_height()
+                # Assume each frame is as wide as it is tall (square frames)
+                # If your frames are not square, change frame_w accordingly
+                frame_w = sh_h
+                num_frames = max(1, sh_w // frame_w)
+                self.sprite_frames = []
+                for i in range(num_frames):
+                    frame = self.spritesheet.subsurface((i * frame_w, 0, frame_w, sh_h))
+                    # Scale each frame to player size (40x80)
+                    scaled = pygame.transform.scale(frame, (self.w, self.h))
+                    self.sprite_frames.append(scaled)
+                print(f"Spritesheet carregada: {num_frames} frames de {frame_w}x{sh_h}")
+            except Exception as e:
+                print(f"Erro ao carregar spritesheet: {e}")
+                self.spritesheet = None
+                self.sprite_frames = []
     def update(self, keys, plats):
         spd = 4
         self.vx = 0
@@ -131,7 +169,7 @@ class Player:
                         if p['timer'] is None: p['timer'] = p['max_timer']
                 elif self.vy < 0:
                     self.y = p['y'] + p['h']; self.vy = 0
-        if self.y > H + 100: self.health = 0
+        if self.y > 720 + 100: self.health = 0
         if self.health <= 0: self.alive = False
         self.blink = max(0, self.blink - 1)
     def collide(self, p):
@@ -144,70 +182,93 @@ class Player:
         sx, sy = self.x - cx, self.y
         t = time.time()
         moving = abs(self.vx) > 0
+
+        # --- Spritesheet rendering ---
+        if self.sprite_frames:
+            dt_anim = clock.get_time() / 1000.0
+            if moving:
+                self.anim_timer += dt_anim
+                if self.anim_timer >= self.anim_speed:
+                    self.anim_timer -= self.anim_speed
+                    self.frame_index = (self.frame_index + 1) % len(self.sprite_frames)
+            else:
+                self.frame_index = 0
+                self.anim_timer = 0
+            frame = self.sprite_frames[self.frame_index]
+            if self.facing < 0:
+                frame = pygame.transform.flip(frame, True, False)
+            surf.blit(frame, (sx, sy))
+            return
+
+        # --- Fallback: procedural drawing ---
         walk_cycle = math.sin(t * 12) if moving else 0
         breathe = math.sin(t * 3) * 1  # idle breathing
+        # Draw on a temporary surface at original 28x40 then scale to 40x80
+        pw, ph = 28, 40
+        tmp = pygame.Surface((pw + 10, ph + 10), pygame.SRCALPHA)
+        ox, oy = 5, 5  # offset inside temp surface
 
         sh = pygame.Surface((24, 6), pygame.SRCALPHA)
         pygame.draw.ellipse(sh, (0, 0, 0, 50), (0, 0, 24, 6))
-        surf.blit(sh, (sx + 2, sy + 38))
+        tmp.blit(sh, (ox + 2, oy + 38))
 
         boot_c = (50, 42, 35)
         boot_hi = (70, 58, 45)
         l_off = int(walk_cycle * 4) if moving else 0
         r_off = int(-walk_cycle * 4) if moving else 0
-        pygame.draw.rect(surf, boot_c, (sx + 4, sy + 34 + l_off, 8, 6))
-        pygame.draw.rect(surf, boot_hi, (sx + 3, sy + 37 + l_off, 10, 3))
-        pygame.draw.rect(surf, boot_c, (sx + 16, sy + 34 + r_off, 8, 6))
-        pygame.draw.rect(surf, boot_hi, (sx + 15, sy + 37 + r_off, 10, 3))
+        pygame.draw.rect(tmp, boot_c, (ox + 4, oy + 34 + l_off, 8, 6))
+        pygame.draw.rect(tmp, boot_hi, (ox + 3, oy + 37 + l_off, 10, 3))
+        pygame.draw.rect(tmp, boot_c, (ox + 16, oy + 34 + r_off, 8, 6))
+        pygame.draw.rect(tmp, boot_hi, (ox + 15, oy + 37 + r_off, 10, 3))
 
         pants_c = (45, 55, 80)
         pants_hi = (55, 65, 95)
-        pygame.draw.rect(surf, pants_c, (sx + 5, sy + 26 + l_off, 7, 10))
-        pygame.draw.rect(surf, pants_c, (sx + 16, sy + 26 + r_off, 7, 10))
-        pygame.draw.line(surf, pants_hi, (sx+5, sy+30+l_off), (sx+12, sy+30+l_off), 1)
-        pygame.draw.line(surf, pants_hi, (sx+16, sy+30+r_off), (sx+23, sy+30+r_off), 1)
+        pygame.draw.rect(tmp, pants_c, (ox + 5, oy + 26 + l_off, 7, 10))
+        pygame.draw.rect(tmp, pants_c, (ox + 16, oy + 26 + r_off, 7, 10))
+        pygame.draw.line(tmp, pants_hi, (ox+5, oy+30+l_off), (ox+12, oy+30+l_off), 1)
+        pygame.draw.line(tmp, pants_hi, (ox+16, oy+30+r_off), (ox+23, oy+30+r_off), 1)
 
         vest_c = (200, 120, 30)
         vest_dark = (170, 100, 25)
-        body_y = sy + 12 + int(breathe)
-        pygame.draw.rect(surf, vest_c, (sx + 3, body_y, 22, 16))
-        pygame.draw.rect(surf, vest_dark, (sx + 3, body_y, 22, 2))
+        body_y = oy + 12 + int(breathe)
+        pygame.draw.rect(tmp, vest_c, (ox + 3, body_y, 22, 16))
+        pygame.draw.rect(tmp, vest_dark, (ox + 3, body_y, 22, 2))
         stripe_c = (240, 240, 60)
-        pygame.draw.line(surf, stripe_c, (sx+3, body_y+6), (sx+25, body_y+6), 2)
-        pygame.draw.line(surf, stripe_c, (sx+3, body_y+12), (sx+25, body_y+12), 2)
-        pygame.draw.line(surf, vest_dark, (sx+14, body_y+2), (sx+14, body_y+15), 1)
-        pygame.draw.rect(surf, vest_dark, (sx+5, body_y+8, 6, 5), 1)
+        pygame.draw.line(tmp, stripe_c, (ox+3, body_y+6), (ox+25, body_y+6), 2)
+        pygame.draw.line(tmp, stripe_c, (ox+3, body_y+12), (ox+25, body_y+12), 2)
+        pygame.draw.line(tmp, vest_dark, (ox+14, body_y+2), (ox+14, body_y+15), 1)
+        pygame.draw.rect(tmp, vest_dark, (ox+5, body_y+8, 6, 5), 1)
 
         arm_c = (180, 110, 30)
         arm_swing = int(walk_cycle * 3) if moving else 0
-        pygame.draw.line(surf, arm_c, (sx+3, body_y+3), (sx-1, body_y+12-arm_swing), 3)
-        pygame.draw.circle(surf, (180, 150, 100), (sx-1, int(body_y+12-arm_swing)), 3)  # glove
-        pygame.draw.line(surf, arm_c, (sx+25, body_y+3), (sx+29, body_y+12+arm_swing), 3)
-        pygame.draw.circle(surf, (180, 150, 100), (sx+29, int(body_y+12+arm_swing)), 3)
+        pygame.draw.line(tmp, arm_c, (ox+3, body_y+3), (ox-1, body_y+12-arm_swing), 3)
+        pygame.draw.circle(tmp, (180, 150, 100), (ox-1, int(body_y+12-arm_swing)), 3)
+        pygame.draw.line(tmp, arm_c, (ox+25, body_y+3), (ox+29, body_y+12+arm_swing), 3)
+        pygame.draw.circle(tmp, (180, 150, 100), (ox+29, int(body_y+12+arm_swing)), 3)
 
-        head_y = sy + 2 + int(breathe)
+        head_y = oy + 2 + int(breathe)
         skin = (210, 170, 130) if self.toxicity < 40 else (180, 190, 140)
-        pygame.draw.rect(surf, skin, (sx + 11, head_y + 8, 6, 5))
-        pygame.draw.ellipse(surf, skin, (sx + 6, head_y - 2, 16, 14))
+        pygame.draw.rect(tmp, skin, (ox + 11, head_y + 8, 6, 5))
+        pygame.draw.ellipse(tmp, skin, (ox + 6, head_y - 2, 16, 14))
 
         helmet_c = AMBER
         helmet_dark = (200, 140, 0)
-        pygame.draw.ellipse(surf, helmet_c, (sx + 4, head_y - 7, 20, 12))
-        pygame.draw.rect(surf, helmet_dark, (sx + 2, head_y - 1, 24, 3), border_radius=2)
-        pygame.draw.arc(surf, (255, 220, 80), (sx + 8, head_y - 7, 12, 8), 0.3, 2.8, 2)
+        pygame.draw.ellipse(tmp, helmet_c, (ox + 4, head_y - 7, 20, 12))
+        pygame.draw.rect(tmp, helmet_dark, (ox + 2, head_y - 1, 24, 3), border_radius=2)
+        pygame.draw.arc(tmp, (255, 220, 80), (ox + 8, head_y - 7, 12, 8), 0.3, 2.8, 2)
         light_blink = int((math.sin(t * 5) + 1) * 127)
-        pygame.draw.circle(surf, (light_blink, min(255, light_blink + 80), 0), (int(sx + 14), int(head_y - 5)), 2)
+        pygame.draw.circle(tmp, (light_blink, min(255, light_blink + 80), 0), (int(ox + 14), int(head_y - 5)), 2)
 
-        eye_x = sx + 11 + self.facing * 2
-        pygame.draw.circle(surf, WHITE, (int(eye_x), int(head_y + 3)), 3)
-        pygame.draw.circle(surf, WHITE, (int(eye_x + 6), int(head_y + 3)), 3)
+        eye_x = ox + 11 + self.facing * 2
+        pygame.draw.circle(tmp, WHITE, (int(eye_x), int(head_y + 3)), 3)
+        pygame.draw.circle(tmp, WHITE, (int(eye_x + 6), int(head_y + 3)), 3)
         pup_off = self.facing * 1
-        pygame.draw.circle(surf, (30, 30, 30), (int(eye_x + pup_off), int(head_y + 3)), 1)
-        pygame.draw.circle(surf, (30, 30, 30), (int(eye_x + 6 + pup_off), int(head_y + 3)), 1)
+        pygame.draw.circle(tmp, (30, 30, 30), (int(eye_x + pup_off), int(head_y + 3)), 1)
+        pygame.draw.circle(tmp, (30, 30, 30), (int(eye_x + 6 + pup_off), int(head_y + 3)), 1)
         if self.health < 30:
-            pygame.draw.line(surf, (180, 80, 80), (int(sx+10), int(head_y+8)), (int(sx+18), int(head_y+8)), 1)
+            pygame.draw.line(tmp, (180, 80, 80), (int(ox+10), int(head_y+8)), (int(ox+18), int(head_y+8)), 1)
         elif moving:
-            pygame.draw.arc(surf, (150, 100, 80), (sx+10, head_y+5, 8, 6), 3.3, 6.1, 1)
+            pygame.draw.arc(tmp, (150, 100, 80), (ox+10, head_y+5, 8, 6), 3.3, 6.1, 1)
 
         if self.toxicity > 10:
             mask_alpha = min(200, int(self.toxicity * 3))
@@ -216,7 +277,11 @@ class Player:
             pygame.draw.rect(ms, (60, 70, 60, mask_alpha), (0, 0, 16, 8), 1, border_radius=2)
             pygame.draw.circle(ms, (50, 60, 50, mask_alpha), (4, 4), 3)
             pygame.draw.circle(ms, (50, 60, 50, mask_alpha), (12, 4), 3)
-            surf.blit(ms, (sx + 6, int(head_y + 3)))
+            tmp.blit(ms, (ox + 6, int(head_y + 3)))
+
+        # Scale the temporary surface to player's actual size (40x80)
+        scaled = pygame.transform.scale(tmp, (self.w + 10, self.h + 20))
+        surf.blit(scaled, (sx - 5, sy - 10))
 
 def make_plats():
     result = []
@@ -397,12 +462,12 @@ def draw_smoke_zone(surf, zone, zone_idx, cx, t):
 def draw_goal(surf, cx, t):
     gx = GOAL_X - cx
     glow = int(40 + 30 * math.sin(t*3))
-    pygame.draw.rect(surf, (0, glow+80, 0), (gx, 250, 60, 100))
-    pygame.draw.rect(surf, GREEN, (gx, 250, 60, 100), 3)
-    ay = 240 + int(math.sin(t*4)*8)
+    pygame.draw.rect(surf, (0, glow+80, 0), (gx, 370, 60, 100))
+    pygame.draw.rect(surf, GREEN, (gx, 370, 60, 100), 3)
+    ay = 360 + int(math.sin(t*4)*8)
     pygame.draw.polygon(surf, GREEN, [(gx+30, ay), (gx+15, ay+15), (gx+45, ay+15)])
     txt = font.render("SAÍDA", True, GREEN)
-    surf.blit(txt, (gx+10, 230))
+    surf.blit(txt, (gx+10, 350))
 
 def draw_hud(surf, player, elapsed, progress):
     hb_x, hb_y, hb_w = 10, 10, 200
@@ -491,7 +556,7 @@ def show_screen(title, subtitle, color, btn_text, stats=None, lesson=None):
 def game_loop():
     global CAM_X, chimney_filtered
     chimney_filtered = [[False]*len(c) for c in chimneys_per_zone]
-    player = Player(50, 480)
+    player = Player(50, 560)
     plats = make_plats()
     smoke_particles = []
     active_filters = [list(f) for f in filter_items]  # copies
@@ -554,8 +619,8 @@ def game_loop():
                     if chimney_filtered[zi][ci]: continue
                     ch_x = zone[0] + chimney[0] + 15
                     ch_y_top = H - chimney[1]
-                    dx = abs(player.x + 14 - ch_x)
-                    dy = abs(player.y + 20 - ch_y_top)
+                    dx = abs(player.x + player.w // 2 - ch_x)
+                    dy = abs(player.y + player.h // 2 - ch_y_top)
                     dist = math.sqrt(dx*dx + dy*dy)
                     if dist < best_dist:
                         best_dist = dist
@@ -637,7 +702,7 @@ def game_loop():
         if in_smoke:
             dark_alpha = min(230, int(100 + player.toxicity * 1.3))
             radius = max(50, 180 - int(player.toxicity * 1.4))
-            px, py = int(player.x - CAM_X + 14), int(player.y + 20)
+            px, py = int(player.x - CAM_X + player.w // 2), int(player.y + player.h // 2)
             ov = pygame.Surface((W, H), pygame.SRCALPHA)
             ov.fill((15, 20, 25, dark_alpha))
             for r in range(radius, 0, -2):
