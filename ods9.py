@@ -50,15 +50,15 @@ smoke_zones = [
 ]
 chimneys_per_zone = [
     [(70, 200)],
-    [(120, 230)],
+    [(120, 300)],
     [(140, 260)],
-    [(110, 230)],
-    [(90, 260)],
+    [(110, 350)],
+    [(90, 380)],
 ]
 
 machines = [
-    (850, 270, 60, 200), (1600, 220, 60, 250), (2400, 220, 50, 200),
-    (3150, 200, 60, 220), (4300, 220, 50, 200),
+    (880, 120, 60, 350), (1650, 70, 60, 400), (2400, 70, 50, 350),
+    (3150, 40, 60, 380), (4300, 70, 50, 350),
 ]
 
 GOAL_X = 4750
@@ -75,7 +75,7 @@ class SmokeParticle:
     def __init__(self, x, y):
         self.x = x + random.randint(-40, 40)
         self.y = y + random.randint(-20, 20)
-        self.r = random.randint(15, 40)
+        self.r = random.randint(6, 18)
         self.life = random.uniform(1.5, 3.0)
         self.max_life = self.life
         self.vx = random.uniform(-0.5, 0.5)
@@ -286,7 +286,7 @@ class Player:
 def make_plats():
     result = []
     for x, y, w, h, t in platforms:
-        p = {'x':x,'y':y,'w':w,'h':h,'type':t,'active':True,'orig_x':x,'orig_y':y,'timer':None,'max_timer':1.0,'shake':0}
+        p = {'x':x,'y':y,'w':w,'h':h,'type':t,'active':True,'orig_x':x,'orig_y':y,'timer':None,'max_timer':0.6,'shake':0}
         result.append(p)
     return result
 
@@ -358,9 +358,7 @@ def draw_plat(surf, p, cx):
             for i in range(num_cracks):
                 cx1 = random.randint(3, int(p['w'])-3)
                 pygame.draw.line(ps, (80, 40, 20, alpha), (cx1, 0), (cx1+random.randint(-10,10), int(p['h'])), 1+int(progress*2))
-        if p['timer'] is None:
-            ws = font.render("⚠", True, (200, 150, 50, 180))
-            ps.blit(ws, (int(p['w'])//2 - ws.get_width()//2, 1))
+
         surf.blit(ps, (x, y + shk))
     elif p['type'] in ('move_h','move_v'):
         pygame.draw.rect(surf, CYAN[:3], (x, y, p['w'], p['h']))
@@ -407,10 +405,7 @@ def draw_chimney(surf, cx, zone_x, chimney, t, filtered=False):
         # Grid lines on filter
         for gx in range(int(cx_pos) - 4, int(cx_pos) + ch_w + 4, 6):
             pygame.draw.line(surf, (20, 140, 40), (gx, int(ch_y)-13), (gx, int(ch_y)-4), 1)
-        # Green check
-        pygame.draw.circle(surf, GREEN, (int(cx_pos + ch_w//2), int(ch_y - 8)), 5)
-        ft = font.render("✓", True, DARK)
-        surf.blit(ft, (int(cx_pos + ch_w//2 - ft.get_width()//2), int(ch_y - 14)))
+
     else:
         blink = int((math.sin(t * 4 + off_x) + 1) * 0.5 * 200 + 55)
         pygame.draw.circle(surf, (blink, 20, 20), (int(cx_pos + ch_w // 2), int(ch_y - 10)), 4)
@@ -537,15 +532,15 @@ def show_screen(title, subtitle, color, btn_text, stats=None, lesson=None):
                 sy += 25
 
         if lesson:
-            lr = pygame.Rect(W//2-220, 320, 440, 60)
+            lr = pygame.Rect(W//2-280, 310, 560, 90)
             pygame.draw.rect(screen, (0, 40, 20), lr, border_radius=4)
             pygame.draw.rect(screen, (*GREEN, 100), lr, 1, border_radius=4)
-            lines = [lesson[i:i+55] for i in range(0, len(lesson), 55)]
+            lines = [lesson[i:i+70] for i in range(0, len(lesson), 70)]
             for i, l in enumerate(lines):
                 lt = font.render(l, True, GREEN)
-                screen.blit(lt, (lr.x+10, lr.y+8+i*18))
+                screen.blit(lt, (lr.x+10, lr.y+10+i*20))
 
-        btn_r = pygame.Rect(W//2-100, 420, 200, 45)
+        btn_r = pygame.Rect(W//2-100, 430, 200, 45)
         pygame.draw.rect(screen, color, btn_r, border_radius=6)
         bt = font_med.render(btn_text, True, DARK)
         screen.blit(bt, (btn_r.centerx - bt.get_width()//2, btn_r.centery - bt.get_height()//2))
@@ -642,8 +637,8 @@ def game_loop():
             if player.rect().colliderect(zr):
                 active_ratio = sum(1 for f in chimney_filtered[zi] if not f) / len(chimney_filtered[zi])
                 in_smoke = True
-                player.health -= 8 * dt * active_ratio
-                player.toxicity = min(100, player.toxicity + 12 * dt * active_ratio)
+                player.health -= 12 * dt * active_ratio
+                player.toxicity = min(100, player.toxicity + 18 * dt * active_ratio)
                 player.blink = 3
 
         if not in_smoke:
